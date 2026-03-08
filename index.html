@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compute Metrics Pro | High-Density Orchestrator</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --glass: rgba(255, 255, 255, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.3);
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --accent: #06b6d4;
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            --text-main: #f8fafc;
+            --card-bg: rgba(30, 41, 59, 0.7);
+        }
+
+        * { box-sizing: border-box; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text-main);
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .dashboard {
+            width: 100%;
+            max-width: 1100px;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+            backdrop-filter: blur(16px);
+            background: var(--card-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Sidebar Navigation */
+        .sidebar {
+            background: rgba(15, 23, 42, 0.5);
+            padding: 40px 20px;
+            border-right: 1px solid var(--glass-border);
+        }
+
+        .brand {
+            font-weight: 800;
+            font-size: 1.2rem;
+            letter-spacing: -0.025em;
+            margin-bottom: 40px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--accent);
+        }
+
+        .nav-item {
+            padding: 14px 20px;
+            border-radius: 12px;
+            cursor: pointer;
+            margin-bottom: 10px;
+            font-weight: 500;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-item:hover { background: rgba(255,255,255,0.05); color: white; }
+        .nav-item.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.4);
+        }
+
+        /* Main Content */
+        .main-content { padding: 40px; overflow-y: auto; max-height: 85vh; }
+
+        .section { display: none; animation: fadeIn 0.4s ease-out; }
+        .section.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h2 { margin-top: 0; font-size: 1.8rem; font-weight: 700; }
+
+        /* Inputs */
+        .grid-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+        .input-field {
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid var(--glass-border);
+            padding: 15px;
+            border-radius: 12px;
+        }
+
+        label { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 8px; }
+        input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 1.1rem;
+            font-weight: 600;
+            outline: none;
+        }
+
+        /* Results & Charts */
+        .stats-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(145deg, rgba(99, 102, 241, 0.1), rgba(6, 182, 212, 0.1));
+            padding: 25px;
+            border-radius: 20px;
+            border: 1px solid var(--glass-border);
+            text-align: center;
+        }
+
+        .stat-value { font-size: 2rem; font-weight: 800; display: block; color: var(--accent); }
+        .stat-label { font-size: 0.8rem; color: #94a3b8; margin-top: 5px; }
+
+        .chart-wrapper {
+            margin-top: 30px;
+            background: rgba(15, 23, 42, 0.3);
+            padding: 20px;
+            border-radius: 20px;
+            height: 300px;
+        }
+
+        @media (max-width: 900px) {
+            .dashboard { grid-template-columns: 1fr; }
+            .sidebar { display: flex; overflow-x: auto; padding: 15px; border-right: none; border-bottom: 1px solid var(--glass-border); }
+            .nav-item { margin-bottom: 0; white-space: nowrap; }
+            .grid-inputs { grid-template-columns: 1fr; }
+            .stats-container { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <aside class="sidebar">
+        <div class="brand">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            METRICS ENGINE
+        </div>
+        <div class="nav-item active" onclick="switchTab(this, 'flops')">Performance (FLOPS)</div>
+        <div class="nav-item" onclick="switchTab(this, 'speedup')">Speedup & Efficiency</div>
+        <div class="nav-item" onclick="switchTab(this, 'amdahl')">Amdahl's Law</div>
+    </aside>
+
+    <main class="main-content">
+        <!-- FLOPS SECTION -->
+        <section id="flops" class="section active">
+            <h2>FLOPS Calculation</h2>
+            <div class="grid-inputs">
+                <div class="input-field"><label>Sockets</label><input type="number" id="f_s" value="2" min="1" oninput="updateFlops()"></div>
+                <div class="input-field"><label>Cores/Socket</label><input type="number" id="f_c" value="16" min="1" oninput="updateFlops()"></div>
+                <div class="input-field"><label>Clock Speed (GHz)</label><input type="number" id="f_clk" value="3.5" step="0.1" oninput="updateFlops()"></div>
+                <div class="input-field"><label>FLOPs/Cycle</label><input type="number" id="f_fpc" value="16" oninput="updateFlops()"></div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Peak Performance</span>
+                <span id="res_flops" class="stat-value">0.00</span>
+                <span class="stat-label">GFLOPS / TFLOPS</span>
+            </div>
+        </section>
+
+        <!-- SPEEDUP SECTION -->
+        <section id="speedup" class="section">
+            <h2>Speedup & Efficiency</h2>
+            <div class="grid-inputs">
+                <div class="input-field"><label>T1 (Serial Time)</label><input type="number" id="s_t1" value="100" oninput="updateSpeedup()"></div>
+                <div class="input-field"><label>Tn (Parallel Time)</label><input type="number" id="s_tn" value="15" oninput="updateSpeedup()"></div>
+                <div class="input-field"><label>Processors (n)</label><input type="number" id="s_n" value="8" oninput="updateSpeedup()"></div>
+            </div>
+            <div class="stats-container">
+                <div class="stat-card"><span class="stat-label">Speedup (S)</span><span id="res_s" class="stat-value">0.00</span></div>
+                <div class="stat-card"><span class="stat-label">Efficiency (E)</span><span id="res_e" class="stat-value">0%</span></div>
+            </div>
+            <div class="chart-wrapper"><canvas id="speedupChart"></canvas></div>
+        </section>
+
+        <!-- AMDAHL SECTION -->
+        <section id="amdahl" class="section">
+            <h2>Amdahl's Law</h2>
+            <div class="grid-inputs">
+                <div class="input-field"><label>Parallel Portion (p)</label><input type="range" id="a_p" min="0" max="1" step="0.01" value="0.9" oninput="updateAmdahl()"></div>
+                <div class="input-field"><label>Portion Speedup (s)</label><input type="number" id="a_s" value="10" oninput="updateAmdahl()"></div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Theoretical Max Speedup</span>
+                <span id="res_a" class="stat-value">0.00</span>
+                <span id="a_p_val" class="stat-label">P = 90%</span>
+            </div>
+            <div class="chart-wrapper"><canvas id="amdahlChart"></canvas></div>
+        </section>
+    </main>
+</div>
+
+<script>
+    let speedupChart, amdahlChart;
+
+    function switchTab(el, id) {
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById(id).classList.add('active');
+    }
+
+    // [Source: mcp://python/source_code] - Logic Parity
+    function updateFlops() {
+        const val = document.getElementById('f_s').value * document.getElementById('f_c').value * 
+                    document.getElementById('f_clk').value * document.getElementById('f_fpc').value;
+        document.getElementById('res_flops').innerText = val.toLocaleString(undefined, {maximumFractionDigits: 2});
+    }
+
+    function updateSpeedup() {
+        const t1 = parseFloat(document.getElementById('s_t1').value) || 1;
+        const tn = parseFloat(document.getElementById('s_tn').value) || 1;
+        const n = parseFloat(document.getElementById('s_n').value) || 1;
+        
+        const s = t1 / tn;
+        const e = s / n;
+
+        document.getElementById('res_s').innerText = s.toFixed(2);
+        document.getElementById('res_e').innerText = (e * 100).toFixed(1) + '%';
+        renderSpeedupChart(s, n);
+    }
+
+    function updateAmdahl() {
+        const p = parseFloat(document.getElementById('a_p').value);
+        const s = parseFloat(document.getElementById('a_s').value) || 1;
+        
+        const speedup = 1 / ((1 - p) + (p / s));
+        
+        document.getElementById('res_a').innerText = speedup.toFixed(2);
+        document.getElementById('a_p_val').innerText = `Parallel Portion: ${(p*100).toFixed(0)}%`;
+        renderAmdahlChart(p);
+    }
+
+    function renderSpeedupChart(currentS, n) {
+        const ctx = document.getElementById('speedupChart').getContext('2d');
+        if(speedupChart) speedupChart.destroy();
+        speedupChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: Array.from({length: n}, (_, i) => i + 1),
+                datasets: [{
+                    label: 'Ideal Speedup',
+                    data: Array.from({length: n}, (_, i) => i + 1),
+                    borderColor: 'rgba(255,255,255,0.2)',
+                    borderDash: [5, 5]
+                }, {
+                    label: 'Actual Speedup',
+                    data: Array.from({length: n}, (_, i) => (currentS / n) * (i + 1)),
+                    borderColor: '#6366f1',
+                    backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                    fill: true
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#94a3b8' } } } }
+        });
+    }
+
+    function renderAmdahlChart(p) {
+        const ctx = document.getElementById('amdahlChart').getContext('2d');
+        const processors = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512];
+        const data = processors.map(n => 1 / ((1 - p) + (p / n)));
+
+        if(amdahlChart) amdahlChart.destroy();
+        amdahlChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: processors,
+                datasets: [{
+                    label: `Speedup Curve (P=${p})`,
+                    data: data,
+                    borderColor: '#06b6d4',
+                    tension: 0.4,
+                    fill: false
+                }]
+            },
+            options: { 
+                responsive: true, 
+                maintainAspectRatio: false,
+                scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } },
+                plugins: { legend: { labels: { color: '#94a3b8' } } }
+            }
+        });
+    }
+
+    window.onload = () => {
+        updateFlops();
+        updateSpeedup();
+        updateAmdahl();
+    };
+</script>
+</body>
+</html>
